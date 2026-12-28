@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Подмена gh api: ответы из env, фильтр --jq применяет настоящий jq.
+set -euo pipefail
+jq_filter=""
+url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --jq) jq_filter="$2"; shift ;;
+    repos/*) url="$1" ;;
+  esac
+  shift
+done
+case "$url" in
+  */compare/*) body="${STUB_COMPARE-}" ;;
+  */runs\?*) body="${STUB_RUNS-}" ;;
+esac
+[ -n "${body-}" ] || { echo "HTTP 502" >&2; exit 1; }
+jq -r "$jq_filter" <<< "$body"

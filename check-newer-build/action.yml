@@ -1,0 +1,47 @@
+name: Check for newer build
+description: >-
+  Для автодеплоя по workflow_run: проверяет, нет ли успешной сборки более нового коммита
+  ветки. workflow_run срабатывает в порядке окончания сборок, а не коммитов, поэтому медленная
+  сборка старого коммита без этой проверки откатывает уже выкаченную новую версию. Порядок берётся
+  из истории ветки. Ошибка API роняет шаг: вслепую не деплоим и молча не пропускаем.
+  Джобе нужны права actions: read и contents: read. Ставить последним шагом перед джобой деплоя.
+  Упавший деплой перезапускать через «Re-run all jobs»: «Re-run failed jobs» возьмёт прежний ответ.
+
+inputs:
+  sha:
+    description: Коммит нашей сборки. По умолчанию — из события workflow_run.
+    required: false
+    default: ${{ github.event.workflow_run.head_sha }}
+  workflow-id:
+    description: Id или имя файла workflow сборки. По умолчанию — из события workflow_run.
+    required: false
+    default: ${{ github.event.workflow_run.workflow_id }}
+  branch:
+    description: >-
+      Ветка, с которой идёт автодеплой. Учитываются только успешные сборки по push в неё —
+      условие запуска деплоя в вызывающем workflow должно быть таким же.
+    required: false
+    default: master
+  github-token:
+    description: Токен для GitHub API.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  should-deploy:
+    description: "'true', если сборки новее нет; 'false', если наша устарела."
+    value: ${{ steps.check.outputs.should-deploy }}
+
+runs:
+  using: composite
+  steps:
+    - name: Skip if newer commit is already built
+      id: check
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        BUILT_SHA: ${{ inputs.sha }}
+        WORKFLOW_ID: ${{ inputs.workflow-id }}
+        BRANCH: ${{ inputs.branch }}
+      run: bash "$GITHUB_ACTION_PATH/check-newer-build.sh"

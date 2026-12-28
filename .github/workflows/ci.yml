@@ -244,6 +244,21 @@ jobs:
           test "$version" = "1.0.0"
           test "${{ steps.calc-version.outputs.is-release }}" = "True"
 
+      - name: check-newer-build decides by commit order (stubbed gh)
+        run: bash tests/check-newer-build/run.sh
+
+      # Настоящий API: после этого коммита в main уже есть успешные сборки.
+      - name: check-newer-build detects outdated commit
+        id: newer-build
+        uses: ./check-newer-build
+        with:
+          sha: 8222a43452a61cb336db72b1421ece531fe1272e
+          workflow-id: ci.yml
+          branch: main
+
+      - name: Assert check-newer-build output
+        run: test "${{ steps.newer-build.outputs.should-deploy }}" = "false"
+
       - name: publish-dotnet-containers action must exist
         run: test -f publish-dotnet-containers/action.yml
 
