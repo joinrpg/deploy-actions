@@ -46,6 +46,27 @@ jobs:
           fi
           echo "setup-kubectl-context failed as expected"
 
+      # Негативный тест выше пройдёт и при сломанном стороннем action, поэтому нужен и успешный запуск.
+      # К серверу action не обращается, только пишет kubeconfig.
+      - name: setup-kubectl-context writes kubeconfig from service account secret
+        uses: ./setup-kubectl-context
+        with:
+          k8s-url: https://example.invalid:6443
+          deploy-sa-secret: |
+            apiVersion: v1
+            kind: Secret
+            type: kubernetes.io/service-account-token
+            metadata:
+              name: fixture-token
+            data:
+              token: Zml4dHVyZS10b2tlbg==
+              ca.crt: Zml4dHVyZS1jYQ==
+
+      - name: Assert kubeconfig
+        run: |
+          test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "https://example.invalid:6443"
+          test "$(kubectl config view --minify --raw -o jsonpath='{.users[0].user.token}')" = "fixture-token"
+
       - name: selectel-cr-login action must exist
         run: test -f selectel-cr-login/action.yml
 
@@ -273,6 +294,17 @@ jobs:
           printf 'FROM busybox\nRUN echo fixture > /fixture\n' | docker build -t fixture/app:1.2.3-RC1 -
           docker tag fixture/app:1.2.3-RC1 localhost:5001/fixture/app:1.2.3-rc1
           docker push --quiet localhost:5001/fixture/app:1.2.3-rc1
+
+      # Registry без авторизации принимает любой пароль: проверяем, что сам action работает.
+      - name: selectel-cr-login logs in to local registry
+        uses: ./selectel-cr-login
+        with:
+          registry: localhost:5001
+          username: fixture-user
+          password: fixture-password
+
+      - name: Assert registry credentials saved
+        run: jq -e '.auths | has("localhost:5001")' ~/.docker/config.json
 
       - name: mirror-images pushes version and latest
         uses: ./mirror-images

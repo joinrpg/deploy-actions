@@ -1,0 +1,13 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    # "/" — .github/workflows, "/*" — action.yml в каталогах actions: в подкаталоги "/" не заглядывает.
+    directories:
+      - "/"
+      - "/*"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"
