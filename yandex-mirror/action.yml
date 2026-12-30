@@ -62,6 +62,10 @@ runs:
 
     - name: Log in to Yandex registry
       uses: yc-actions/yc-cr-login@ee42362bcacb854964afa3a3180ca8ae6dd388f8 # v3.0.2
+      env:
+        # По умолчанию Node даёт одной попытке соединения 250 мс. С раннеров GitHub до auth.yandex.cloud
+        # этого иногда не хватает, и вход падает с ETIMEDOUT при исправной сети.
+        NODE_OPTIONS: --network-family-autoselection-attempt-timeout=5000
       with:
         yc-sa-id: ${{ inputs.yc-sa-id }}
 
