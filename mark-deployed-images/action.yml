@@ -1,0 +1,30 @@
+name: Mark deployed images
+description: >-
+  Ставит развёрнутым образам второй тег вида prod-<версия>, чтобы чистка registry не удалила версию,
+  которая сейчас работает: политика по тегам версий её не знает. Образы не скачивает и не пересобирает,
+  дайджест не меняется. Ставить последним шагом, после успешной выкатки. Нужен вход в registry с правом
+  пуша — отдельным шагом до этого action. Политика чистки registry не должна удалять эти теги
+  либо должна хранить несколько последних.
+
+inputs:
+  images-yaml:
+    description: >-
+      Выход images-yaml action'а resolve-image-digests, с которым шла выкатка. Помечаются именно эти
+      дайджесты, даже если тег версии с тех пор переехал.
+    required: true
+  prefix:
+    description: >-
+      Начало тега. Дальше идёт версия, а если выкатывали latest — первые 12 символов дайджеста:
+      тег prod-latest переезжал бы на каждой выкатке и не защищал бы прошлую версию.
+    required: false
+    default: prod-
+
+runs:
+  using: composite
+  steps:
+    - name: Tag deployed digests
+      shell: bash
+      env:
+        IMAGES_YAML: ${{ inputs.images-yaml }}
+        PREFIX: ${{ inputs.prefix }}
+      run: bash "$GITHUB_ACTION_PATH/mark-deployed-images.sh"
