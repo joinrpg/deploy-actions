@@ -362,6 +362,78 @@ jobs:
           if IMAGES=$'\n' bash mirror-images/mirror-images.sh; then exit 1; fi
           if IMAGES='fixture/app=bad' PUSH_LATEST=yes bash mirror-images/mirror-images.sh; then exit 1; fi
 
+      - name: mark-deployed-images action must exist
+        run: test -f mark-deployed-images/action.yml && test -f mark-deployed-images/mark-deployed-images.sh
+
+      # Тот же путь, что в деплое: дайджесты даёт resolve-image-digests.
+      - name: Resolve digests of mirrored images
+        id: deployed
+        uses: ./resolve-image-digests
+        with:
+          registry: localhost:5002
+          version: 1.2.3-RC1
+          images: |
+            app=mirror/app
+
+      - name: Resolve digests by latest
+        id: deployed-latest
+        uses: ./resolve-image-digests
+        with:
+          registry: localhost:5002
+          version: latest
+          images: |
+            app=mirror/app
+
+      # Тег версии переезжает между выкаткой и пометкой: пометить надо то, что выкатили.
+      - name: Move version tag to another image
+        run: |
+          printf 'FROM busybox\nRUN echo other > /fixture\n' | docker build -t localhost:5002/mirror/app:1.2.3-rc1 -
+          docker push --quiet localhost:5002/mirror/app:1.2.3-rc1
+
+      - name: mark-deployed-images tags deployed digest
+        uses: ./mark-deployed-images
+        with:
+          images-yaml: ${{ steps.deployed.outputs.images-yaml }}
+
+      - name: mark-deployed-images names latest by digest
+        uses: ./mark-deployed-images
+        with:
+          images-yaml: ${{ steps.deployed-latest.outputs.images-yaml }}
+          prefix: live-
+
+      - name: Assert deployed tags
+        run: |
+          digest() {
+            curl -sfI -H 'Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.oci.image.index.v1+json' \
+              "http://localhost:$1/manifests/$2" | tr -d '\r' | sed -n 's/^docker-content-digest: //Ip'
+          }
+          deployed=$(digest 5001/v2/fixture/app 1.2.3-rc1)
+          test -n "$deployed"
+          moved=$(digest 5002/v2/mirror/app 1.2.3-rc1)
+          test -n "$moved"
+          test "$moved" != "$deployed"
+          test "$(digest 5002/v2/mirror/app prod-1.2.3-rc1)" = "$deployed"
+          test "$(digest 5002/v2/mirror/app "live-${deployed:7:12}")" = "$deployed"
+
+      - name: mark-deployed-images rejects malformed input
+        env:
+          PREFIX: bad-
+        run: |
+          # Настоящий дайджест: иначе скрипт упал бы на пуше, а не на разборе списка.
+          digest=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' localhost:5002/mirror/app:latest)
+          good=$'- name: a\n  newName: localhost:5002/mirror/app\n  newTag: 1.0.0@'"$digest"
+          run() { IMAGES_YAML="$1" bash mark-deployed-images/mark-deployed-images.sh; }
+          if run $'\n'; then exit 1; fi
+          if run "$good"$'\n- name: b\n  newName: localhost:5002/mirror/app\n  newTag: 1.0.0'; then exit 1; fi
+          if run "$good"$'\n- name: b\n  newName: localhost:5002/mirror/app'; then exit 1; fi
+          if run $'- name: b\n  newName: localhost:5002/mirror/app\n'"$good"; then exit 1; fi
+          if run $'- name: b\n'"$good"; then exit 1; fi
+          if run "$good"$'\nimages: []'; then exit 1; fi
+          # Ошибка в списке найдена до первого пуша. Сам good при этом рабочий.
+          tags=$(curl -sf http://localhost:5002/v2/mirror/app/tags/list)
+          if grep bad- <<< "$tags"; then exit 1; fi
+          run "$good"
+
       - name: Save image for yandex-mirror
         run: |
           docker save --output "$RUNNER_TEMP/image.tar" fixture/app:1.2.3-RC1

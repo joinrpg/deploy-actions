@@ -17,6 +17,7 @@ Composite GitHub Actions для деплоя проектов joinrpg (Selectel 
 | `publish-dotnet-containers` | Сборка образов через `dotnet publish /t:PublishContainer` и пуш в registry |
 | `mirror-images` | Пуш уже собранных локальных образов в ещё один registry без пересборки |
 | `yandex-mirror` | Всё зеркало в Yandex одним шагом: образы из артефакта, вход через GitHub OIDC, пуш. `environment` и `id-token: write` задаёт job проекта |
+| `mark-deployed-images` | После выкатки ставит развёрнутым образам тег `prod-<версия>`, чтобы чистка registry их не удалила |
 
 Контракты входов/выходов — в `action.yml` каждого action.
 
