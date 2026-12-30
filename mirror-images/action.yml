@@ -1,0 +1,41 @@
+name: Mirror images to another registry
+description: >-
+  Пушит уже собранные локальные образы в ещё один registry без пересборки. Нужен, когда одни и
+  те же образы публикуются в два облака: повторный publish-dotnet-containers с другим registry собрал
+  бы образ заново, и дайджесты могли бы разойтись. Ставить последним, после публикации в основной
+  registry: тогда сбой зеркала ей не мешает. Логин в registry — отдельным шагом до этого action
+  (для Yandex — yc-actions/yc-cr-login).
+
+inputs:
+  images:
+    description: >-
+      Multiline-список '<локальный-образ>=<имя-в-registry>', оба без тега. Например,
+      joinrpg/joinrpg-portal=joinrpg-portal.
+    required: true
+  registry:
+    description: Registry вместе с префиксом пути, например cr.yandex/<id реестра>.
+    required: true
+  version:
+    description: Тег версии. Понижается в lowercase, как в resolve-image-digests.
+    required: true
+  source-tag:
+    description: Тег локального образа. По умолчанию — version как есть.
+    required: false
+    default: ''
+  push-latest:
+    description: Пушить ли тег latest вместе с версией (true/false, регистр не важен).
+    required: false
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - name: docker tag and push
+      shell: bash
+      env:
+        IMAGES: ${{ inputs.images }}
+        TARGET_REGISTRY: ${{ inputs.registry }}
+        VERSION: ${{ inputs.version }}
+        SOURCE_TAG: ${{ inputs.source-tag }}
+        PUSH_LATEST: ${{ inputs.push-latest }}
+      run: bash "$GITHUB_ACTION_PATH/mirror-images.sh"

@@ -15,6 +15,7 @@ Composite GitHub Actions для деплоя проектов joinrpg (Selectel 
 | `calculate-version` | SemVer-версия по GitHubFlow из git-истории (ветки/теги) |
 | `check-newer-build` | Для автодеплоя по `workflow_run`: не выкатывать сборку, если уже собран более новый коммит |
 | `publish-dotnet-containers` | Сборка образов через `dotnet publish /t:PublishContainer` и пуш в registry |
+| `mirror-images` | Пуш уже собранных локальных образов в ещё один registry без пересборки |
 
 Контракты входов/выходов — в `action.yml` каждого action.
 
