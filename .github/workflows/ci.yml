@@ -330,6 +330,38 @@ jobs:
           if IMAGES=$'\n' bash mirror-images/mirror-images.sh; then exit 1; fi
           if IMAGES='fixture/app=bad' PUSH_LATEST=yes bash mirror-images/mirror-images.sh; then exit 1; fi
 
+      - name: Save image for yandex-mirror
+        run: |
+          docker save --output "$RUNNER_TEMP/image.tar" fixture/app:1.2.3-RC1
+          docker image rm --force $(docker image ls --quiet fixture/app | sort -u)
+          ! docker image inspect fixture/app:1.2.3-RC1 > /dev/null 2>&1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fixture-image
+          path: ${{ runner.temp }}/image.tar
+          retention-days: 1
+          overwrite: true
+
+      # Войти в Yandex отсюда нельзя: у job'а нет id-token, а у репозитория — привязки к аккаунту.
+      # Поэтому проверяем шаги до входа и то, что без входа action падает.
+      - name: yandex-mirror loads image and fails without OIDC token
+        id: yandex-mirror
+        uses: ./yandex-mirror
+        continue-on-error: true
+        with:
+          artifact: fixture-image
+          yc-sa-id: not-a-real-account
+          registry: localhost:5002/yandex
+          version: 1.2.3-RC1
+          images: fixture/app=app
+
+      - name: Assert image loaded and nothing pushed
+        run: |
+          test "${{ steps.yandex-mirror.outcome }}" = "failure"
+          docker image inspect fixture/app:1.2.3-RC1 > /dev/null
+          ! curl -sf http://localhost:5002/v2/yandex/app/tags/list
+
       - name: publish-dotnet-containers action must exist
         run: test -f publish-dotnet-containers/action.yml
 

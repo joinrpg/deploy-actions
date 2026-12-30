@@ -16,6 +16,7 @@ Composite GitHub Actions для деплоя проектов joinrpg (Selectel 
 | `check-newer-build` | Для автодеплоя по `workflow_run`: не выкатывать сборку, если уже собран более новый коммит |
 | `publish-dotnet-containers` | Сборка образов через `dotnet publish /t:PublishContainer` и пуш в registry |
 | `mirror-images` | Пуш уже собранных локальных образов в ещё один registry без пересборки |
+| `yandex-mirror` | Всё зеркало в Yandex одним шагом: образы из артефакта, вход через GitHub OIDC, пуш. `environment` и `id-token: write` задаёт job проекта |
 
 Контракты входов/выходов — в `action.yml` каждого action.
 
